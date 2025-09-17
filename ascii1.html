@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCII Art Converter - Mobile/PC</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        .container { max-width: 1200px; margin: 0 auto; background: white; border-radius: 15px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
+        .header h1 { font-size: 2.5rem; margin-bottom: 10px; font-weight: 300; }
+        .header p { font-size: 1.1rem; opacity: 0.9; }
+        .upload-section { padding: 40px; text-align: center; }
+        .upload-area { border: 3px dashed #ddd; border-radius: 10px; padding: 60px 20px; margin: 20px 0; transition: all 0.3s ease; cursor: pointer; background: #fafafa; }
+        .upload-area:hover { border-color: #667eea; background: #f0f4ff; }
+        .upload-area.dragover { border-color: #667eea; background: #e8f2ff; transform: scale(1.02); }
+        .upload-icon { font-size: 3rem; color: #667eea; margin-bottom: 20px; }
+        .upload-text { font-size: 1.2rem; color: #666; margin-bottom: 15px; }
+        .upload-hint { color: #888; font-size: 0.9rem; }
+        #fileInput, #cameraInput { display: none; }
+        .btn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 12px 30px; border-radius: 25px; font-size: 1rem; cursor: pointer; transition: all 0.3s ease; margin: 10px; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn.camera { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); }
+        .btn.camera:hover { box-shadow: 0 10px 20px rgba(40, 167, 69, 0.3); }
+        .loading { display: none; margin: 20px 0; }
+        .spinner { border: 3px solid #f3f3f3; border-top: 3px solid #667eea; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 0 auto 10px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .result-section { padding: 40px; display: none; }
+        .result-header { text-align: center; margin-bottom: 30px; }
+        .result-header h2 { color: #333; margin-bottom: 10px; }
+        .ascii-container { background: #1a1a1a; border-radius: 10px; padding: 20px; overflow-x: auto; max-height: 600px; overflow-y: auto; border: 1px solid #333; }
+        .ascii-art { font-family: 'Courier New', monospace; font-size: 8px; line-height: 8px; color: #fff; white-space: pre; margin: 0; text-align: left; }
+        .error { background: #ffe6e6; color: #d63031; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #d63031; }
+        .success { background: #e8f5e8; color: #27ae60; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #27ae60; }
+        .controls { margin: 20px 0; text-align: center; }
+        .control-group { display: inline-block; margin: 0 15px; text-align: left; }
+        .control-group label { display: block; margin-bottom: 5px; color: #666; font-weight: 500; }
+        .control-group input { width: 100px; padding: 5px; border: 1px solid #ddd; border-radius: 4px; }
+        .preview-container { margin: 20px 0; text-align: center; }
+        .preview-image { max-width: 200px; max-height: 200px; border-radius: 10px; border: 2px solid #ddd; }
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2rem; }
+            .upload-section, .result-section { padding: 20px; }
+            .ascii-art { font-size: 6px; line-height: 6px; }
+            .control-group { display: block; margin: 10px auto; width: fit-content; }
+            .btn { padding: 10px 20px; font-size: 0.9rem; margin: 5px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>ASCII Art Converter</h1>
+            <p>이미지를 업로드하거나 사진을 촬영하여 아스키 아트로 변환해보세요</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">여기를 클릭하거나 이미지를 드래그하세요</div>
+                <div class="upload-hint" id="uploadHint">JPG, PNG, GIF 파일을 지원합니다</div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*">
+            <input type="file" id="cameraInput" accept="image/*" capture="environment">
+            
+            <div class="button-group">
+                <button class="btn" id="uploadBtn">📁 갤러리에서 선택</button>
+                <button class="btn camera" id="cameraBtn">📷 사진 촬영</button>
+                <button class="btn" id="convertBtn" disabled>🎨 변환하기</button>
+            </div>
+
+            <div class="preview-container" id="previewContainer" style="display: none;">
+                <p>선택된 이미지:</p>
+                <img id="previewImage" class="preview-image" alt="미리보기">
+            </div>
+
+            <div class="controls">
+                <div class="control-group">
+                    <label for="asciiWidth">너비:</label>
+                    <input type="number" id="asciiWidth" value="150" min="50" max="300">
+                </div>
+                <div class="control-group">
+                    <label for="fontSize">폰트 크기:</label>
+                    <input type="number" id="fontSize" value="8" min="4" max="16">
+                </div>
+            </div>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <div>이미지를 변환하는 중입니다...</div>
+            </div>
+        </div>
+
+        <div class="result-section" id="resultSection">
+            <div class="result-header">
+                <h2>아스키 아트 변환 결과</h2>
+                <button class="btn" id="newImageBtn">다른 이미지 변환</button>
+                <button class="btn" id="copyBtn">텍스트 복사</button>
+            </div>
+            <div class="ascii-container">
+                <pre class="ascii-art" id="asciiArt"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ASCII_CHARS = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+        
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const cameraInput = document.getElementById('cameraInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const cameraBtn = document.getElementById('cameraBtn');
+        const convertBtn = document.getElementById('convertBtn');
+        const loading = document.getElementById('loading');
+        const resultSection = document.getElementById('resultSection');
+        const asciiArt = document.getElementById('asciiArt');
+        const newImageBtn = document.getElementById('newImageBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const asciiWidthInput = document.getElementById('asciiWidth');
+        const fontSizeInput = document.getElementById('fontSize');
+        const uploadHint = document.getElementById('uploadHint');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewImage = document.getElementById('previewImage');
+
+        let selectedImageFile = null;
+
+        // --- Event Listeners ---
+        uploadArea.addEventListener('dragover', (e) => { 
+            e.preventDefault(); 
+            uploadArea.classList.add('dragover'); 
+        });
+        
+        uploadArea.addEventListener('dragleave', () => { 
+            uploadArea.classList.remove('dragover'); 
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFileSelection(e.dataTransfer.files[0]);
+            }
+        });
+        
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        fileInput.addEventListener('change', (e) => { 
+            if (e.target.files.length > 0) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+        
+        cameraInput.addEventListener('change', (e) => { 
+            if (e.target.files.length > 0) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+        
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        cameraBtn.addEventListener('click', () => cameraInput.click());
+        convertBtn.addEventListener('click', () => { 
+            if (selectedImageFile) {
+                startConversion(selectedImageFile);
+            }
+        });
+        
+        newImageBtn.addEventListener('click', resetApp);
+        
+        copyBtn.addEventListener('click', copyToClipboard);
+
+        // 폰트 크기 변경 시 실시간 업데이트
+        fontSizeInput.addEventListener('input', (e) => {
+            const fontSize = parseInt(e.target.value);
+            if (asciiArt.textContent) {
+                asciiArt.style.fontSize = fontSize + 'px';
+                asciiArt.style.lineHeight = fontSize + 'px';
+            }
+        });
+
+        function handleFileSelection(file) {
+            if (file && file.type.startsWith('image/')) {
+                selectedImageFile = file;
+                convertBtn.disabled = false;
+                removeError();
+                showImagePreview(file);
+                showMessage('이미지가 선택되었습니다. [변환하기] 버튼을 누르세요.', 'success');
+            } else {
+                selectedImageFile = null;
+                convertBtn.disabled = true;
+                hideImagePreview();
+                showError('올바른 이미지 파일을 선택해주세요.');
+            }
+        }
+
+        function showImagePreview(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewContainer.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function hideImagePreview() {
+            previewContainer.style.display = 'none';
+            previewImage.src = '';
+        }
+
+        function startConversion(file) {
+            loading.style.display = 'block';
+            convertBtn.disabled = true;
+            resultSection.style.display = 'none';
+            removeError();
+            removeMessage();
+        
+            getOrientation(file, (orientation) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            const asciiResult = imageToAscii(img, orientation);
+                            showResult(asciiResult);
+                        } catch (error) {
+                            showError('이미지 변환 중 오류가 발생했습니다: ' + error.message);
+                        } finally {
+                            loading.style.display = 'none';
+                            convertBtn.disabled = false;
+                        }
+                    };
+                    img.onerror = () => {
+                        loading.style.display = 'none'; 
+                        showError('이미지 로딩에 실패했습니다.'); 
+                        convertBtn.disabled = false;
+                    };
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => {
+                    loading.style.display = 'none'; 
+                    showError('파일을 읽는 중 오류가 발생했습니다.'); 
+                    convertBtn.disabled = false;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        function getOrientation(file, callback) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const view = new DataView(e.target.result);
+                if (view.getUint16(0, false) !== 0xFFD8) return callback(-2);
+                const length = view.byteLength;
+                let offset = 2;
+                while (offset < length) {
+                    const marker = view.getUint16(offset, false);
+                    offset += 2;
+                    if (marker === 0xFFE1) {
+                        if (view.getUint32(offset += 2, false) !== 0x45786966) return callback(-1);
+                        const little = view.getUint16(offset += 6, false) === 0x4949;
+                        offset += view.getUint32(offset + 4, little);
+                        const tags = view.getUint16(offset, little);
+                        offset += 2;
+                        for (let i = 0; i < tags; i++) if (view.getUint16(offset + (i * 12), little) === 0x0112) return callback(view.getUint16(offset + (i * 12) + 8, little));
+                    } else if ((marker & 0xFF00) !== 0xFF00) break;
+                    else offset += view.getUint16(offset, false);
+                }
+                return callback(-1);
+            };
+            reader.readAsArrayBuffer(file.slice(0, 64 * 1024));
+        }
+
+        function imageToAscii(img, orientation) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const targetWidth = parseInt(asciiWidthInput.value);
+            
+            // 이미지 비율 계산
+            let { width, height } = img;
+            const aspectRatio = height / width;
+            const targetHeight = Math.floor(targetWidth * aspectRatio * 0.6); // 세로 보정
+            
+            canvas.width = targetWidth;
+            canvas.height = targetHeight;
+            
+            // EXIF 회전 처리
+            ctx.save();
+            switch(orientation) {
+                case 3:
+                    ctx.translate(targetWidth, targetHeight);
+                    ctx.rotate(Math.PI);
+                    break;
+                case 6:
+                    canvas.width = targetHeight;
+                    canvas.height = targetWidth;
+                    ctx.translate(targetHeight, 0);
+                    ctx.rotate(Math.PI / 2);
+                    break;
+                case 8:
+                    canvas.width = targetHeight;
+                    canvas.height = targetWidth;
+                    ctx.translate(0, targetWidth);
+                    ctx.rotate(-Math.PI / 2);
+                    break;
+            }
+            
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+            
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+            
+            let asciiStr = '';
+            for (let i = 0; i < canvas.height; i++) {
+                for (let j = 0; j < canvas.width; j++) {
+                    const offset = (i * canvas.width + j) * 4;
+                    const r = data[offset];
+                    const g = data[offset + 1];
+                    const b = data[offset + 2];
+                    
+                    // 그레이스케일 변환
+                    const gray = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+                    const charIndex = Math.floor((gray / 255) * (ASCII_CHARS.length - 1));
+                    asciiStr += ASCII_CHARS[charIndex];
+                }
+                asciiStr += '\n';
+            }
+            
+            return asciiStr;
+        }
+
+        function showResult(ascii) {
+            asciiArt.textContent = ascii;
+            const fontSize = parseInt(fontSizeInput.value);
+            asciiArt.style.fontSize = fontSize + 'px';
+            asciiArt.style.lineHeight = fontSize + 'px';
+            resultSection.style.display = 'block';
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function resetApp() {
+            selectedImageFile = null;
+            convertBtn.disabled = true;
+            resultSection.style.display = 'none';
+            hideImagePreview();
+            removeError();
+            removeMessage();
+            fileInput.value = '';
+            cameraInput.value = '';
+            uploadHint.textContent = 'JPG, PNG, GIF 파일을 지원합니다';
+        }
+
+        function copyToClipboard() {
+            if (asciiArt.textContent) {
+                navigator.clipboard.writeText(asciiArt.textContent).then(() => {
+                    showMessage('ASCII 아트가 클립보드에 복사되었습니다!', 'success');
+                }).catch(() => {
+                    // 복사 실패시 텍스트 선택
+                    const range = document.createRange();
+                    range.selectNode(asciiArt);
+                    window.getSelection().removeAllRanges();
+                    window.getSelection().addRange(range);
+                    showMessage('텍스트가 선택되었습니다. Ctrl+C로 복사하세요.', 'success');
+                });
+            }
+        }
+
+        function showError(message) {
+            removeError();
+            removeMessage();
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            document.querySelector('.upload-section').appendChild(errorDiv);
+        }
+
+        function showMessage(message, type = 'success') {
+            removeMessage();
+            removeError();
+            const messageDiv = document.createElement('div');
+            messageDiv.className = type;
+            messageDiv.textContent = message;
+            document.querySelector('.upload-section').appendChild(messageDiv);
+        }
+
+        function removeError() {
+            const error = document.querySelector('.error');
+            if (error) error.remove();
+        }
+
+        function removeMessage() {
+            const message = document.querySelector('.success');
+            if (message) message.remove();
+        }
+    </script>
+</body>
+</html>
